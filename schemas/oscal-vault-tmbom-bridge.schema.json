@@ -1,0 +1,496 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.precogly.dev/local/oscal-vault-tmbom-bridge.schema.json",
+  "title": "OSCAL Vault to TM-BOM Bridge and Projection Manifest",
+  "description": "Defines the canonical bridge between oscal-vault and OSCAL SSP representations and TM-BOM, CRM, countermeasures, threat models, and DFD bindings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "system",
+    "generated_at",
+    "canonical_inputs",
+    "status_governance",
+    "counts",
+    "projections",
+    "checksums"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "system": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "canonical_inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vault_root",
+        "vault_system_dir",
+        "vault_digest",
+        "oscal_ssp_path",
+        "oscal_ssp_digest"
+      ],
+      "properties": {
+        "vault_root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vault_system_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vault_digest": {
+          "type": "string",
+          "pattern": "^(?:sha256:)?[0-9a-f]{64}$"
+        },
+        "oscal_ssp_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "oscal_ssp_digest": {
+          "type": "string",
+          "pattern": "^(?:sha256:)?[0-9a-f]{64}$"
+        },
+        "matrix_source": {
+          "type": ["string", "null"]
+        },
+        "matrix_digest": {
+          "type": ["string", "null"],
+          "pattern": "^(?:sha256:)?[0-9a-f]{64}$"
+        }
+      }
+    },
+    "status_governance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fail_closed",
+        "allow_unsupported_promotion",
+        "human_review"
+      ],
+      "properties": {
+        "fail_closed": {
+          "const": true
+        },
+        "allow_unsupported_promotion": {
+          "const": false
+        },
+        "status_caps": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "human_review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "required",
+            "status"
+          ],
+          "properties": {
+            "required": {
+              "const": true
+            },
+            "status": {
+              "enum": [
+                "pending",
+                "reviewed",
+                "approved"
+              ]
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "controls_total",
+        "by_status",
+        "responses_count",
+        "countermeasures_count"
+      ],
+      "properties": {
+        "controls_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "by_status": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "by_origination": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "responses_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "crm_entries_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "countermeasures_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "threat_bindings_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dfd_flow_bindings_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "projections": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "responses",
+        "crm",
+        "countermeasures",
+        "threat_bindings",
+        "dfd_bindings"
+      ],
+      "properties": {
+        "responses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/response_projection"
+          }
+        },
+        "crm": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/crm_projection"
+          }
+        },
+        "countermeasures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/countermeasure_projection"
+          }
+        },
+        "threat_bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/threat_binding"
+          }
+        },
+        "dfd_bindings": {
+          "$ref": "#/$defs/dfd_binding"
+        }
+      }
+    },
+    "checksums": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(?:sha256:)?[0-9a-f]{64}$"
+      }
+    }
+  },
+  "$defs": {
+    "response_projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control_id",
+        "implementation_status",
+        "origination"
+      ],
+      "properties": {
+        "control_id": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}-[0-9]+(?:\\([0-9A-Z]+\\))?$"
+        },
+        "implementation_status": {
+          "enum": [
+            "implemented",
+            "partially-implemented",
+            "alternative-implementation",
+            "planned",
+            "customer-configured",
+            "not-applicable",
+            "not-implemented"
+          ]
+        },
+        "origination": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "inherited",
+              "hybrid",
+              "system-specific",
+              "service-provider-corporate",
+              "configured-by-customer",
+              "provided-by-customer",
+              "shared"
+            ]
+          }
+        },
+        "responsible_roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "implementation"
+            ],
+            "properties": {
+              "part": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "implementation": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "crm_projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control_id",
+        "name",
+        "classification",
+        "tenant_obligation",
+        "provider_inheritance"
+      ],
+      "properties": {
+        "control_id": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}-[0-9]+(?:\\([0-9A-Z]+\\))?$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "classification": {
+          "enum": [
+            "inherited",
+            "hybrid",
+            "system-specific",
+            "not-applicable",
+            "planned",
+            "not-implemented",
+            "unresolved"
+          ]
+        },
+        "tenant_obligation": {
+          "enum": [
+            "confirmed-by-crm",
+            "none-stated",
+            "unresolved"
+          ]
+        },
+        "provider_inheritance": {
+          "enum": [
+            "none",
+            "pending-provider-evidence",
+            "accepted"
+          ]
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "crm_sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "countermeasure_projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control_id",
+        "summary",
+        "strategy"
+      ],
+      "properties": {
+        "control_id": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}-[0-9]+(?:\\([0-9A-Z]+\\))?$"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "strategy": {
+          "enum": [
+            "PREVENTIVE",
+            "DETECTIVE",
+            "CORRECTIVE"
+          ]
+        },
+        "mechanisms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "residual_actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "threat_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "threat_id",
+        "control_id",
+        "status",
+        "risk_level"
+      ],
+      "properties": {
+        "threat_id": {
+          "type": "string"
+        },
+        "control_id": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}-[0-9]+(?:\\([0-9A-Z]+\\))?$"
+        },
+        "status": {
+          "type": "string"
+        },
+        "risk_level": {
+          "type": "string"
+        },
+        "affected_assets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dfd_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assets",
+        "flows"
+      ],
+      "properties": {
+        "assets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "flows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source",
+              "destination"
+            ],
+            "properties": {
+              "alias": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "destination": {
+                "type": "string"
+              },
+              "port": {
+                "type": "string"
+              },
+              "protocol": {
+                "type": "string"
+              },
+              "service": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "encrypted": {
+                "type": "boolean"
+              },
+              "boundary_crossing": {
+                "type": "boolean"
+              },
+              "data_sensitivity": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "trust_zones": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "boundary_crossings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
