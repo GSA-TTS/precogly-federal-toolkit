@@ -3,6 +3,8 @@ name = "precogly-federal-toolkit"
 version = "0.1.0"
 description = "Reusable federal SSP, CycloneDX, and Precogly tooling"
 requires-python = ">=3.13,<3.14"
+license = "Apache-2.0 AND CC0-1.0"
+license-files = ["LICENSE.md", "LICENSE.APACHE", "LICENSE.CC0"]
 dependencies = ["pyyaml>=6.0", "jsonschema>=4.23.0", "requests>=2.31"]
 
 [build-system]
