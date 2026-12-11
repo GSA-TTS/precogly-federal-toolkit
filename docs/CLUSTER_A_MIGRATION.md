@@ -17,3 +17,17 @@ Consumer adoption waits for upstream merge and a validated pin advance. Keep
 local system defaults/path bindings and test CLI compatibility. Legacy projection
 audits must source implementation modules and preserve import/schema closure.
 Full projection retirement and pack consumption remain separate acceptance items.
+
+## Slice 2: scrub and rehydrate engines
+
+`precogly_toolkit.dfd_scrub` and `precogly_toolkit.dfd_rehydrate` now hold the
+editor-export scrub and rehydrate engines. They import no policy module and carry
+no repository paths. The caller must pass `forbidden_patterns` explicitly (omitting
+it is a `TypeError`; an empty list is a deliberate opt-out), and `build_report`
+takes the `repository` root used to relativize report paths. The legacy
+`scripts/systems/scrub_base_dfd.py` and `rehydrate_dfd.py` remain the CLIs and bind
+`validate._load_forbidden` plus the system paths. Synthetic tests run against the
+installed wheel (`tests/test_dfd_engines.py`).
+
+Still open in Cluster A: `validate_sources`, the hosting, provider and profile
+modules (they assume repository schemas, tier data and an example workload).
