@@ -42,3 +42,14 @@ and a missing file fails closed), and a system is any object exposing `root` and
 keeps the historical names. Tests use synthetic overlays against the installed wheel.
 
 Still open in Cluster A: `validate_sources`, provider and profile modules.
+
+## Slice 4: system profile engine
+
+`precogly_toolkit.system_profile` holds the asset and user-role profile renderer and
+the marked-table sync and check helpers. It has no repository paths and no CLI:
+`build_profile` takes any resolved system with `slug`, `model_dfd` and
+`model_architecture`. `scripts/systems/profile_report.py` stays as the CLI and binds
+the repository root and system loader. Synthetic tests run against the installed wheel.
+
+Still open in Cluster A: `provider_workload` and `validate_sources`. The former
+hardcodes FPDF option and CRM paths, so it needs an explicit-options contract first.
