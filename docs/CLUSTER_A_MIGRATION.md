@@ -31,3 +31,14 @@ installed wheel (`tests/test_dfd_engines.py`).
 
 Still open in Cluster A: `validate_sources`, the hosting, provider and profile
 modules (they assume repository schemas, tier data and an example workload).
+
+## Slice 3: hosting-overlay engine
+
+`precogly_toolkit.hosting_overlay` holds the hosting overlay discovery, loading and
+composition engine. It has no repository paths: `load_hosting_overlay` requires an
+explicit `schema_path` (the schema is not packaged, so omitting it is a `TypeError`
+and a missing file fails closed), and a system is any object exposing `root` and
+`slug`. `scripts/systems/hosting.py` binds `schemas/hosting-overlay.schema.json` and
+keeps the historical names. Tests use synthetic overlays against the installed wheel.
+
+Still open in Cluster A: `validate_sources`, provider and profile modules.
