@@ -53,3 +53,19 @@ the repository root and system loader. Synthetic tests run against the installed
 
 Still open in Cluster A: `provider_workload` and `validate_sources`. The former
 hardcodes consumer option and CRM paths, so it needs an explicit-options contract first.
+
+## Slice 5: provider-workload engine
+
+`precogly_toolkit.provider_workload` builds one workload CycloneDX document from
+exactly one independent provider CRM tier. It holds no consumer values. Everything the
+consumer owns is passed through a required `ProviderWorkloadContract`: the workload
+schema, the tiers and built-systems directories, the tier-to-package map, the CRM row
+column names (`CrmRowKeys`, read in priority order), the dependency display name, the
+identity namespace, per-tier source overrides, and the control and topology helpers
+(`canonical_control_id`, `project_nist_standard`, `project_tmbom_topology`,
+`add_visualization`) plus the system loaders. `validate_option_membership` takes the
+options file and schema from the contract and raises `ValueError` if they are absent.
+`scripts/systems/provider_workload.py` builds the contract and keeps the historical
+function names. Tests use synthetic tiers and systems against the installed wheel.
+
+Still open in Cluster A: `validate_sources`.
