@@ -69,3 +69,15 @@ options file and schema from the contract and raises `ValueError` if they are ab
 function names. Tests use synthetic tiers and systems against the installed wheel.
 
 Still open in Cluster A: `validate_sources`.
+
+## Slice 6: source-validation engine
+
+`precogly_toolkit.source_validation` validates source DFD blueprints, architecture
+bindings, hosting overlays, response/DOCX/control-implementation contracts and
+provider-workload sources before generation. It holds no consumer paths or system
+names. Everything the consumer owns is passed through a required
+`SourceValidationContract` (repository root, schemas directory, authentication
+catalog path, forbidden-pattern loader, provider-workload callbacks and optional
+options check) or explicit keyword arguments on `validate_dfd`,
+`validate_architecture` and `schema_errors`. `scripts/validate_sources.py` builds
+the contract and keeps the CLI and module-level helpers. Cluster A is now complete.
