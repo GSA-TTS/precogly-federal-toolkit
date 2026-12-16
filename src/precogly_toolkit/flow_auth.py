@@ -8,7 +8,6 @@ from typing import Any
 import yaml
 
 
-
 def _string_list(value: Any) -> list[str]:
     if value is None:
         return []

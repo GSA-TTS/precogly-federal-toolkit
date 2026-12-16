@@ -1,0 +1,52 @@
+{
+  "blueprints": [
+    {
+      "assets": [
+        { "bom-ref": "asset-source", "name": "Source asset" }
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "bom-ref": "control-source-ac-2",
+      "category": "preventive",
+      "status": "implemented",
+      "appliesTo": ["asset-source"],
+      "satisfies": [{ "framework": "nist-800-53-r5", "reference": "AC-2" }],
+      "properties": [
+        { "name": "ctrl:id", "value": "AC-2" },
+        { "name": "resp:source", "value": "crm" },
+        { "name": "evidence:review", "value": "quarterly" },
+        { "name": "sspp:is-placeholder", "value": "false" }
+      ]
+    },
+    {
+      "bom-ref": "control-source-ac-2-1",
+      "category": "detective",
+      "status": "planned",
+      "appliesTo": ["asset-source"],
+      "satisfies": [{ "framework": "nist-800-53-r5", "reference": "AC-2(1)" }],
+      "properties": [
+        { "name": "ctrl:id", "value": "AC-02.01" },
+        { "name": "resp:evidence-key", "value": "account-automation" },
+        { "name": "parameter:review-period", "value": "monthly" },
+        { "name": "sspp:is-placeholder", "value": "false" }
+      ]
+    }
+  ],
+  "threats": {
+    "threats": [
+      { "bom-ref": "threat-source", "name": "Account misuse" }
+    ],
+    "scenarios": [
+      {
+        "bom-ref": "scenario-source",
+        "name": "Account scenario",
+        "threat": "threat-source",
+        "inherentSeverity": "high",
+        "residualSeverity": "medium",
+        "affectedAssets": ["asset-source"]
+      }
+    ]
+  }
+}

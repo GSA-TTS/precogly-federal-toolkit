@@ -24,7 +24,6 @@ from typing import Any
 import yaml
 
 
-
 @dataclasses.dataclass(frozen=True)
 class SystemPaths:
     """Fully-resolved on-disk paths for a system.
