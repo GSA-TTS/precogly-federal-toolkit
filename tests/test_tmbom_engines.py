@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 
 import pytest
 
@@ -15,8 +16,14 @@ def test_build_stamp_is_reproducible(monkeypatch):
     assert build_stamp.timestamp(millis=True) == "1970-01-01T00:00:00.000Z"
     monkeypatch.setenv("SOURCE_DATE_EPOCH", "86400")
     assert build_stamp.date_stamp() == "1970-01-02"
-    assert build_stamp.serial("ns", {"a": 1}) == build_stamp.serial("ns", {"a": 1})
-    assert build_stamp.serial("ns", {"a": 1}) != build_stamp.serial("ns", {"a": 2})
+    root = uuid.UUID("00000000-0000-4000-8000-000000000001")
+    other = uuid.UUID("00000000-0000-4000-8000-000000000002")
+    first = build_stamp.serial("ns", {"a": 1}, root_namespace=root)
+    assert first == build_stamp.serial("ns", {"a": 1}, root_namespace=root)
+    assert first != build_stamp.serial("ns", {"a": 2}, root_namespace=root)
+    assert first != build_stamp.serial("ns", {"a": 1}, root_namespace=other)
+    with pytest.raises(TypeError):
+        build_stamp.serial("ns", {"a": 1})  # type: ignore[call-arg]
 
 
 def _overlay():

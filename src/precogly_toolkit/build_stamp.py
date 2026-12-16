@@ -3,7 +3,7 @@
 Engine only: no consumer repository identifiers.
 - ``timestamp()`` follows the reproducible-builds ``SOURCE_DATE_EPOCH`` convention
   and falls back to the Unix epoch.
-- ``serial(namespace, payload)`` is a UUIDv5 over the canonical JSON payload.
+- ``serial(namespace, payload, root_namespace=...)`` is a UUIDv5 over the canonical JSON payload.
 """
 
 from __future__ import annotations
@@ -13,11 +13,6 @@ import os
 import uuid
 from datetime import UTC, datetime
 from typing import Any
-
-DEFAULT_ROOT_NAMESPACE = uuid.uuid5(
-    uuid.NAMESPACE_URL, "urn:ttse-petrified-forest-sspp:build"
-)
-
 
 def _instant() -> datetime:
     raw = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
@@ -39,15 +34,18 @@ def serial(
     namespace: str,
     payload: Any,
     *,
-    root_namespace: uuid.UUID = DEFAULT_ROOT_NAMESPACE,
+    root_namespace: uuid.UUID,
 ) -> str:
-    """Return a ``urn:uuid:`` serial derived from ``namespace`` and ``payload``."""
+    """Return a ``urn:uuid:`` serial derived from ``namespace`` and ``payload``.
+
+    ``root_namespace`` is required: the consumer owns its identity namespace, and
+    changing it changes every serial.
+    """
     digest = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return f"urn:uuid:{uuid.uuid5(uuid.uuid5(root_namespace, namespace), digest)}"
 
 
 __all__ = [
-    "DEFAULT_ROOT_NAMESPACE",
     "date_stamp",
     "serial",
     "timestamp",
