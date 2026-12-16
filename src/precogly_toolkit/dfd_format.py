@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ruff: noqa: E402, I001
+# ruff: noqa: I001
 """Canonicalize source DFD JSON before generation."""
 
 from __future__ import annotations

@@ -12,7 +12,8 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Pattern
+from re import Pattern
+from typing import Any
 
 import yaml
 
