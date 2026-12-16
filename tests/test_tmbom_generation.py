@@ -16,20 +16,20 @@ CATALOG = Path(__file__).resolve().parents[1] / "data/catalog/flow-auth-mechanis
 
 
 def _contract(**overrides):
-    values = dict(
-        auth_catalog_path=CATALOG,
-        identity_namespace=uuid.UUID("00000000-0000-4000-8000-0000000000aa"),
-        evidence_nist_ids={"mech": "AC-6"},
-        evidence_control_names={"mech": "Named mechanism"},
-        platform_source="platform",
-        platform_label="Platform",
-        tenant_source="tenant",
-        tenant_label="Tenant",
-        tenant_boundary_phrase="Sample",
-        generated_by="gen-test",
-        sources_text="sources",
-        countermeasures_text="countermeasures",
-    )
+    values = {
+        "auth_catalog_path": CATALOG,
+        "identity_namespace": uuid.UUID("00000000-0000-4000-8000-0000000000aa"),
+        "evidence_nist_ids": {"mech": "AC-6"},
+        "evidence_control_names": {"mech": "Named mechanism"},
+        "platform_source": "platform",
+        "platform_label": "Platform",
+        "tenant_source": "tenant",
+        "tenant_label": "Tenant",
+        "tenant_boundary_phrase": "Sample",
+        "generated_by": "gen-test",
+        "sources_text": "sources",
+        "countermeasures_text": "countermeasures",
+    }
     values.update(overrides)
     return gen.GenerationContract(**values)
 
@@ -137,7 +137,8 @@ def test_build_document_links_threats_and_controls_deterministically(tmp_path):
     assert "== Tenant Tenant Implementation ==" in threats[0]["description"]
     controls = {c["bom-ref"]: c for c in first["controls"]}
     assert set(threats[0]["mitigations"]) <= set(controls)
-    assert all(threats[0]["bom-ref"] in controls[r]["mitigations"] for r in threats[0]["mitigations"])
+    # The control-side link is dropped by the TM-BOM 2.0 projection; the threat side stays.
+    assert all("mitigations" not in controls[r] for r in threats[0]["mitigations"])
     named = [c for c in first["controls"] if c["name"] == "Named mechanism"]
     assert named and named[0]["status"] == "verified"
     meta = {p["name"]: p["value"] for p in first["metadata"]["properties"]}

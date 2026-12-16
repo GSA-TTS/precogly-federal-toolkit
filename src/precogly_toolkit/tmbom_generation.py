@@ -855,9 +855,9 @@ def build_document(
 
 
 __all__ = [
-    "GenerationContract",
     "ControlRegistry",
+    "GenerationContract",
+    "apply_architecture_overrides",
     "build_document",
     "load_data",
-    "apply_architecture_overrides",
 ]
