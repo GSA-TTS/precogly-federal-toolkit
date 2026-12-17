@@ -26,7 +26,7 @@ From a system repository that vendors both `vendor/oscal-vault-core` and
 uv run python vendor/precogly-federal-toolkit/scripts/bootstrap_private_system_repository.py <system-slug> --repository .
 
 # Run publication, CUI, and reconciliation contract gates (fails closed on missing core)
-uv run python vendor/precogly-federal-toolkit/scripts/reconciliation_check.py --repository . --core vendor/oscal-vault-core
+uv run precogly-toolkit reconciliation-check --schemas-dir vendor/precogly-federal-toolkit/schemas --repository . --core vendor/oscal-vault-core
 
 # Validate fenced Mermaid and C4 diagrams
 uv run python vendor/precogly-federal-toolkit/scripts/validate_mermaid_blocks.py
