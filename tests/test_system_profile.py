@@ -137,22 +137,3 @@ def test_sync_then_check_round_trips(tmp_path):
     document = f"{sp.ASSETS_START}\nold\n{sp.ASSETS_END}\n{sp.ROLES_START}\nold\n{sp.ROLES_END}\n"
     assert not sp.document_is_current(document, profile)
     assert sp.document_is_current(sp.sync_document(document, profile), profile)
-
-
-def test_legacy_cli_is_a_shim_over_the_engine():
-    import importlib.util
-    import sys
-    from pathlib import Path
-
-    scripts = Path(__file__).resolve().parents[1] / "scripts"
-    sys.path.insert(0, str(scripts))
-    try:
-        spec = importlib.util.spec_from_file_location(
-            "_legacy_profile", scripts / "systems" / "profile_report.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(scripts))
-    for name in ("build_profile", "sync_document", "document_is_current", "system_assets"):
-        assert getattr(module, name) is getattr(sp, name)

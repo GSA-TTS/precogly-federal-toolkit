@@ -40,8 +40,8 @@ outside Git.
    digests and one portable target kind.
 4. Run `python scripts/bootstrap_private_system_repository.py <system-slug>`
    before invoking the community toolkit validators locally.
-   Then run `python vendor/precogly-federal-toolkit/scripts/reconciliation_check.py
-   --repository .` so system content is read from this private repository while
+   Then run `precogly-toolkit reconciliation-check
+   --schemas-dir vendor/precogly-federal-toolkit/schemas --repository .` so system content is read from this private repository while
    schemas and validators remain pinned to the community toolkit.
 5. A human opens the owning-forge PR or MR. The proposal never performs a remote
    write and does not authorize merge.

@@ -310,24 +310,3 @@ def test_missing_schema_fails_closed(tmp_path):
     system = _system(tmp_path, {"alpha": _overlay_document()})
     with pytest.raises(FileNotFoundError):
         load_hosting_overlay(system, "alpha", schema_path=tmp_path / "missing.json")
-
-
-def test_legacy_hosting_script_is_a_binding_over_the_engine():
-    import importlib.util
-    import sys
-
-    from precogly_toolkit import hosting_overlay
-
-    scripts = Path(__file__).resolve().parents[1] / "scripts"
-    sys.path.insert(0, str(scripts))
-    try:
-        spec = importlib.util.spec_from_file_location(
-            "_legacy_hosting", scripts / "systems" / "hosting.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(scripts))
-    assert module.compose_hosting_overlay is hosting_overlay.compose_hosting_overlay
-    assert module.HostingOverlayError is hosting_overlay.HostingOverlayError
-    assert module.SCHEMA_PATH == SCHEMA

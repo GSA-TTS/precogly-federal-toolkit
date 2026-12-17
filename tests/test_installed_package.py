@@ -9,7 +9,7 @@ import pytest
 
 CLI = str(Path(sys.executable).parent / "precogly-toolkit")
 
-from precogly_toolkit.flow_refs import build_flow_alias_map, resolve_flow_bindings
+from precogly_toolkit.flow_refs import build_flow_alias_map, resolve_flow_bindings  # noqa: E402
 
 
 def test_alias_resolution_and_duplicate_rejection():
@@ -82,3 +82,20 @@ def test_cli_missing_file_fails_closed(tmp_path):
     )
     assert result.returncode == 1
     assert "invalid input" in result.stderr
+
+
+def test_installed_reconciliation_check_on_synthetic_repository(tmp_path):
+    repository = tmp_path / "repo"
+    (repository / "data" / "systems").mkdir(parents=True)
+    schemas = Path(__file__).resolve().parents[1] / "schemas"
+    result = subprocess.run(
+        [CLI, "reconciliation-check", "--repository", str(repository), "--schemas-dir", str(schemas)],
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "gates valid" in result.stdout
+    missing = subprocess.run(
+        [CLI, "reconciliation-check", "--repository", str(tmp_path / "none"), "--schemas-dir", str(schemas)],
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert missing.returncode == 1
