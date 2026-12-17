@@ -37,22 +37,22 @@ catalog = "OSCAL catalog or component-definition JSON" ;
 sidecars = "authorized system records" ;
 
 toolkit-stage = emit [ overlay ] ;
-emit = "scripts/generate.py" ;
-overlay = "scripts/generate_ideal.py" ;
+emit = "precogly_toolkit.tmbom_generation" ;
+overlay = "precogly_toolkit.ideal_generation" ;
 
 ; Not optional: redaction runs before any artifact is publishable.
 gate = redaction [ drift ] ;
-redaction = "scripts/validate.py" ;
-drift = "scripts/drift.py" ;
+redaction = "precogly_toolkit.tmbom_validation" ;
+drift = "precogly_toolkit.tmbom_drift" ;
 
 artifact = cdx [ fedramp ] ;
 cdx = "build/threat-model.cdx.json" ;
-fedramp = "scripts/export_fedramp_cpo.py" / "scripts/export_fedramp_sdr.py" ;
+fedramp = "precogly_toolkit.fedramp_export" ;
 ```
 
 Two consequences worth stating plainly:
 
-- `system-inputs` has **no default**. Running `scripts/generate.py` against
+- `system-inputs` has **no default**. Running the `tmbom_generation` engine against
   this toolkit alone produces nothing useful, because the toolkit intentionally
   contains no system-specific source data.
 - `gate` is not skippable. FedRAMP export defaults are schema-oriented
@@ -73,7 +73,7 @@ cd my-system
 make all CATALOG=/path/to/catalog.json OSCAL_SOURCES='/path/to/component-definition.json'
 ```
 
-The root `scripts/generate.py` and FedRAMP exporters are library tools for a
+The `tmbom_generation` and `fedramp_export` engines are library tools for a
 private system repository that supplies its own `data/systems/<system-slug>/`,
 catalog, and authorized system records. They are not runnable against this
 public toolkit alone, which intentionally contains no system-specific source
@@ -90,18 +90,8 @@ the strict FedRAMP validator; placeholder values are intentionally rejected.
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packs/`                        | Reusable Precogly technology and compliance packs (cloud.gov, Cloudflare Government boundary planning, M-26-14 CEM/THIRF starter, FCS managed cloud service, FedRAMP overlays, identity provisioning) |
 | `templates/generic-crm-system/` | Starter system template with Makefile + data/ scaffold                                                                                                                                                |
-| `scripts/generate.py`           | CRM YAML → Precogly-native CycloneDX 2.0 emitter                                                                                                                                                      |
-| `scripts/generate_ideal.py`     | Promotes gap CDX to all-verified ideal-state CDX with mock evidence                                                                                                                                   |
-| `scripts/validate.py`           | Redaction gate + structural validator for generated CDX                                                                                                                                               |
-| `scripts/validate_ideal.py`     | Validates ideal-state CDX invariants                                                                                                                                                                  |
-| `scripts/diff_ideal.py`         | Human-readable diff between gap and ideal CDX                                                                                                                                                         |
-| `scripts/drift.py`              | CI gate: fails if generated CDX diverges from checked-in artifact                                                                                                                                     |
 | `schemas/oscal-vault-tmbom-bridge.schema.json` | Draft 2020-12 contract for a vault + OSCAL SSP to TM-BOM/CRM/countermeasure projection; fail-closed (no unsupported status promotion, mandatory human review) |
-| `scripts/export_fedramp_cpo.py` | Generate FedRAMP CR26 CPO JSON                                                                                                                                                                        |
-| `scripts/export_fedramp_sdr.py` | Generate FedRAMP CR26 SDR JSON                                                                                                                                                                        |
-| `scripts/validate_fedramp.py`   | Validate CPO/SDR against CR26 schemas                                                                                                                                                                 |
-| `scripts/scaffold_sidecars.py`  | Scaffold FedRAMP sidecar YAML stubs for each system                                                                                                                                                   |
-| `scripts/catalog/`              | OSCAL-vault ingestion, portfolio CDX, catalog builder                                                                                                                                                 |
+| `src/precogly_toolkit/`         | Contract-driven engines (emit, ideal-state overlay, validation, drift, FedRAMP export, catalog, vault projection). Each consumer binds its own paths and policy through a `*Contract`; there are no standalone scripts. |
 | `docs/`                         | Threat-model authoring guides and agent skills                                                                                                                                                        |
 
 ## DFD template catalog

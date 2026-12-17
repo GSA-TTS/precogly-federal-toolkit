@@ -338,29 +338,3 @@ def test_report_paths_are_relative_to_the_supplied_repository(tmp_path):
     )
     assert report["editor_export"] == "in/export.json"
     assert report["output_dfd"] == "out/dfd.json"
-
-
-def test_legacy_scripts_use_the_packaged_engines():
-    """The legacy CLIs are shims: no second implementation of the engines."""
-    import importlib.util
-    import sys
-    from pathlib import Path
-
-    from precogly_toolkit import dfd_rehydrate, dfd_scrub
-
-    scripts = Path(__file__).resolve().parents[1] / "scripts"
-    sys.path.insert(0, str(scripts))
-    try:
-        for name, engine, attrs in (
-            ("scrub_base_dfd", dfd_scrub, ("DEFAULT_FIELDS", "Finding")),
-            ("rehydrate_dfd", dfd_rehydrate, ("remap_architecture", "load_json", "write_json")),
-        ):
-            spec = importlib.util.spec_from_file_location(
-                f"_legacy_{name}", scripts / "systems" / f"{name}.py"
-            )
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            for attr in attrs:
-                assert getattr(module, attr) is getattr(engine, attr)
-    finally:
-        sys.path.remove(str(scripts))

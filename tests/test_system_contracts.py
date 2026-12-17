@@ -67,19 +67,3 @@ def test_format_is_idempotent_and_check_mode_does_not_write(tmp_path):
     assert format_dfd(path)
     assert path.read_text() == format_json(dfd)
     assert not format_dfd(path, check=True)
-
-
-def test_legacy_format_exports_same_engine():
-    import importlib.util
-    from precogly_toolkit import dfd_format
-
-    source = Path(__file__).resolve().parents[1] / "scripts/format_sources.py"
-    spec = importlib.util.spec_from_file_location("_format_shim", source)
-    module = importlib.util.module_from_spec(spec)
-    import sys
-    sys.path.insert(0, str(source.parent))
-    try:
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(source.parent))
-    assert module.canonicalize_dfd is dfd_format.canonicalize_dfd

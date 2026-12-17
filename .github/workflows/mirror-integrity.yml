@@ -87,8 +87,8 @@ jobs:
               text = manifest.read_text(encoding="utf-8")
               manifest.write_text(text.replace(fixture_digest, digest), encoding="utf-8")
           PY
-          uv run --with pyyaml --with jsonschema --with referencing \
-            python scripts/reconciliation_check.py \
+          uv run --with pyyaml --with jsonschema --with referencing --with . \
+            precogly-toolkit reconciliation-check --schemas-dir schemas \
             --repository "$consumer_repository"
 
       - name: Write summary
