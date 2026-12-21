@@ -29,7 +29,7 @@ uv run python vendor/precogly-federal-toolkit/scripts/bootstrap_private_system_r
 uv run precogly-toolkit reconciliation-check --schemas-dir vendor/precogly-federal-toolkit/schemas --repository . --core vendor/oscal-vault-core
 
 # Validate fenced Mermaid and C4 diagrams
-uv run python vendor/precogly-federal-toolkit/scripts/validate_mermaid_blocks.py
+uv run python scripts/validate_mermaid_blocks.py
 ```
 
 ## Licensing

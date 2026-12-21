@@ -1,20 +1,4 @@
-#!/usr/bin/env python3
-"""Validate every fenced ```mermaid block in the repository's Markdown.
-
-Mermaid's newer diagram types (kanban, sankey, railroad, wardley) fail silently
-in a Markdown renderer: GitHub shows the raw fence or an error box rather than
-refusing the commit.  This parses each block with the real Mermaid parser so a
-syntax error is a build failure instead of a broken README.
-
-Requires Node with `mermaid` and `jsdom` resolvable.  The harness is written to
-a temporary directory; nothing is installed into the repository.
-
-Usage:
-  uv run python scripts/validate_mermaid_blocks.py [path ...]
-
-With no paths, scans tracked Markdown outside generated and vendored trees.
-Exits non-zero on the first failing block, naming the file and fence number.
-"""
+"""Validate fenced ```mermaid blocks in a repository's Markdown."""
 
 from __future__ import annotations
 
@@ -23,19 +7,12 @@ import json
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Callable
 
-REPO = Path(__file__).resolve().parents[1]
-if str(REPO / "scripts") not in sys.path:
-    sys.path.insert(0, str(REPO / "scripts"))
-
-import vault_core  # noqa: E402
-
-# Generated, vendored, or submodule trees own their own link and diagram
-# hygiene; scanning them reports failures this repository cannot fix.
-EXCLUDED_PREFIXES = (
+DEFAULT_EXCLUDED_PREFIXES = (
     "build/",
     "tmp/",
     "vendor/",
@@ -58,7 +35,6 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>', {
 global.window = dom.window;
 global.document = dom.window.document;
 global.MutationObserver = dom.window.MutationObserver;
-// `navigator` is getter-only on newer Node, so assignment throws.
 Object.defineProperty(global, 'navigator', {
   value: dom.window.navigator,
   configurable: true,
@@ -84,27 +60,53 @@ for (const job of jobs) {
 fs.writeFileSync(process.argv[3], JSON.stringify(results));
 """
 
+C4_HEADERS = ("C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment")
+DEFAULT_READABILITY_LIMITS = {
+    "elements": 20,
+    "longest_label": 80,
+    "max_degree": 8,
+}
 
-def _candidate_files(paths: list[Path]) -> list[Path]:
+
+@dataclass(frozen=True, slots=True)
+class MermaidValidationContract:
+    """Consumer-supplied repository root, exclusions, and optional C4 evaluator."""
+
+    repo_root: Path
+    excluded_prefixes: tuple[str, ...] = DEFAULT_EXCLUDED_PREFIXES
+    readability_limits: dict[str, int] = None  # type: ignore[assignment]
+    load_topology_eval: Callable[[], Any | None] | None = None
+
+
+def candidate_files(
+    contract: MermaidValidationContract, paths: list[Path]
+) -> list[Path]:
     if paths:
         return [path for path in paths if path.suffix == ".md" and path.is_file()]
     tracked = subprocess.check_output(
-        ["git", "-C", str(REPO), "ls-files", "*.md"], text=True
+        ["git", "-C", str(contract.repo_root), "ls-files", "*.md"], text=True
     ).splitlines()
     return [
-        REPO / name
+        contract.repo_root / name
         for name in tracked
-        if not name.startswith(EXCLUDED_PREFIXES) and (REPO / name).is_file()
+        if not name.startswith(contract.excluded_prefixes)
+        and (contract.repo_root / name).is_file()
     ]
 
 
-def collect_blocks(files: list[Path]) -> list[dict[str, str]]:
+def collect_blocks(
+    files: list[Path], *, repo_root: Path | None = None
+) -> list[dict[str, str]]:
     """Return one job per fenced mermaid block, labelled by file and index."""
     jobs: list[dict[str, str]] = []
     for path in files:
         text = path.read_text(encoding="utf-8")
         for index, match in enumerate(FENCE.finditer(text), start=1):
-            relative = path.relative_to(REPO) if path.is_relative_to(REPO) else path
+            relative = (
+                path.relative_to(repo_root)
+                if repo_root is not None and path.is_relative_to(repo_root)
+                else path
+            )
             jobs.append(
                 {
                     "id": f"{relative}#mermaid-{index}",
@@ -112,14 +114,6 @@ def collect_blocks(files: list[Path]) -> list[dict[str, str]]:
                 }
             )
     return jobs
-
-
-C4_HEADERS = ("C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment")
-READABILITY_LIMITS = {
-    "elements": 20,
-    "longest_label": 80,
-    "max_degree": 8,
-}
 
 
 def is_c4_block(text: str) -> bool:
@@ -131,11 +125,16 @@ def is_c4_block(text: str) -> bool:
     return False
 
 
-def validate_c4_block(text: str) -> tuple[list[str], list[str]]:
-    """Run structural C4 validation and rubric readability checks via oscal-vault-core."""
-    if not vault_core.available("topology_eval"):
+def validate_c4_block(
+    text: str,
+    *,
+    topology_eval: Any | None = None,
+    readability_limits: dict[str, int] | None = None,
+) -> tuple[list[str], list[str]]:
+    """Run structural C4 validation and rubric readability checks."""
+    if topology_eval is None:
         return [], []
-    topology_eval = vault_core.load("topology_eval")
+    limits = readability_limits or DEFAULT_READABILITY_LIMITS
     report = topology_eval.validate_generated_c4(text)
     errors: list[str] = list(report.get("syntax_errors") or [])
     if not report.get("has_title"):
@@ -145,23 +144,26 @@ def validate_c4_block(text: str) -> tuple[list[str], list[str]]:
 
     stats = topology_eval.readability(None, text)
     warnings: list[str] = []
-    if stats["elements"] > READABILITY_LIMITS["elements"]:
+    if stats["elements"] > limits["elements"]:
         warnings.append(
-            f"element count {stats['elements']} exceeds readability limit {READABILITY_LIMITS['elements']}"
+            f"element count {stats['elements']} exceeds readability limit {limits['elements']}"
         )
-    if stats["longest_label"] > READABILITY_LIMITS["longest_label"]:
+    if stats["longest_label"] > limits["longest_label"]:
         warnings.append(
-            f"relationship label length {stats['longest_label']} exceeds readability limit {READABILITY_LIMITS['longest_label']}"
+            f"relationship label length {stats['longest_label']} exceeds readability limit {limits['longest_label']}"
         )
-    if stats["max_degree"] > READABILITY_LIMITS["max_degree"]:
+    if stats["max_degree"] > limits["max_degree"]:
         warnings.append(
-            f"max node degree {stats['max_degree']} exceeds readability limit {READABILITY_LIMITS['max_degree']}"
+            f"max node degree {stats['max_degree']} exceeds readability limit {limits['max_degree']}"
         )
     return errors, warnings
 
 
 def validate_c4_blocks(
     jobs: list[dict[str, str]],
+    *,
+    topology_eval: Any | None = None,
+    readability_limits: dict[str, int] | None = None,
 ) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     """Return ``(failures, warnings)`` across all ``C4*`` jobs."""
     failures: list[dict[str, str]] = []
@@ -169,7 +171,11 @@ def validate_c4_blocks(
     for job in jobs:
         if not is_c4_block(job["text"]):
             continue
-        errs, warns = validate_c4_block(job["text"])
+        errs, warns = validate_c4_block(
+            job["text"],
+            topology_eval=topology_eval,
+            readability_limits=readability_limits,
+        )
         for err in errs:
             failures.append({"id": job["id"], "ok": False, "message": err})
         for warn in warns:
@@ -177,22 +183,20 @@ def validate_c4_blocks(
     return failures, warnings
 
 
-def _node_modules() -> Path | None:
+def find_node_modules(repo_root: Path) -> Path | None:
     """A directory containing both `mermaid` and `jsdom`, or None."""
-    for base in (REPO, Path.cwd()):
+    for base in (repo_root, Path.cwd()):
         modules = base / "node_modules"
         if (modules / "mermaid").is_dir() and (modules / "jsdom").is_dir():
             return modules
     return None
 
 
-def run_parser(jobs: list[dict[str, str]], modules: Path) -> list[dict]:
+def run_parser(jobs: list[dict[str, str]], modules: Path) -> list[dict[str, Any]]:
     with tempfile.TemporaryDirectory() as work_name:
         work = Path(work_name)
         (work / "check.mjs").write_text(HARNESS, encoding="utf-8")
         (work / "jobs.json").write_text(json.dumps(jobs), encoding="utf-8")
-        # Symlink rather than copy: the dependency tree is large and this is a
-        # read-only use of it.
         (work / "node_modules").symlink_to(modules, target_is_directory=True)
         (work / "package.json").write_text('{"type":"module"}', encoding="utf-8")
         results = work / "results.json"
@@ -210,18 +214,29 @@ def run_parser(jobs: list[dict[str, str]], modules: Path) -> list[dict]:
         return json.loads(results.read_text(encoding="utf-8"))
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    contract: MermaidValidationContract, argv: list[str] | None = None
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", type=Path)
     args = parser.parse_args(argv)
 
-    files = _candidate_files([path.resolve() for path in args.paths])
-    jobs = collect_blocks(files)
+    files = candidate_files(contract, [path.resolve() for path in args.paths])
+    jobs = collect_blocks(files, repo_root=contract.repo_root)
     if not jobs:
         print("OK - no mermaid blocks found")
         return 0
 
-    c4_failures, c4_warnings = validate_c4_blocks(jobs)
+    topo_eval = (
+        contract.load_topology_eval()
+        if contract.load_topology_eval is not None
+        else None
+    )
+    c4_failures, c4_warnings = validate_c4_blocks(
+        jobs,
+        topology_eval=topo_eval,
+        readability_limits=contract.readability_limits or DEFAULT_READABILITY_LIMITS,
+    )
     for warning in c4_warnings:
         print(f"WARN {warning['id']}: {warning['message']}")
 
@@ -233,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
         print("SKIP - node is not available; mermaid blocks were not parsed")
         return 0
 
-    modules = _node_modules()
+    modules = find_node_modules(contract.repo_root)
     if modules is None:
         for failure in c4_failures:
             print(f"FAIL {failure['id']}: {failure['message']}")
@@ -255,7 +270,3 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(f"OK - {len(jobs)} mermaid block(s) parsed across {len(files)} file(s)")
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

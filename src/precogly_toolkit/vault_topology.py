@@ -1,58 +1,44 @@
-"""Typed, zoned DFD topology from an SSP's Ports/Protocols/Services table.
-
-PPS parsing, component classification, and CycloneDX blueprint topology generation
-are owned by the vendored ``oscal-vault-core`` (``compliance/lib/topology.py`` and
-``compliance/lib/topology_cyclonedx.py``; see ADR-SSPP-025 and ADR-SSPP-027).
-This module re-exports the core classifier and blueprint builder for existing callers
-and provides ``build_canvas`` for Precogly React Flow layout.
-"""
+"""Typed, zoned DFD topology and React Flow canvas layout engine."""
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Callable
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import vault_core
-from vault_reader import PpsFlow
+ZONE_USERS = "users"
+ZONE_EXTERNAL = "external"
+ZONE_PLATFORM = "platform"
+ZONE_APP = "application"
 
-if not vault_core.available("topology") or not vault_core.available("topology_cyclonedx"):
-    raise ImportError(
-        "vendor/oscal-vault-core is missing or predates topology generators; "
-        "run: git submodule update --init vendor/oscal-vault-core"
-    )
-
-_core_topo = vault_core.load("topology")
-_core_cdx = vault_core.load("topology_cyclonedx")
-
-ZONE_USERS = _core_topo.ZONE_USERS
-ZONE_EXTERNAL = _core_topo.ZONE_EXTERNAL
-ZONE_PLATFORM = _core_topo.ZONE_PLATFORM
-ZONE_APP = _core_topo.ZONE_APP
-
-# (suffix, label template, trust level, placement)
-ZONES = {
-    key: (
-        key,
-        _core_topo.ZONE_LABELS[key],
-        _core_topo.ZONE_TRUST[key],
-        "external" if key in (ZONE_USERS, ZONE_EXTERNAL) else "internal",
-    )
-    for key in _core_topo.ZONE_LABELS
+NODE_SIZE = {
+    "process": (160, 70),
+    "datastore": (170, 80),
+    "humanActor": (100, 100),
+    "systemActor": (130, 80),
 }
+PAD, GAP, HEAD = 30, 24, 40
+COLUMN_ORDER = (ZONE_USERS, ZONE_EXTERNAL, ZONE_APP, ZONE_PLATFORM)
 
-slug = _core_topo.slug
-classify = _core_topo.classify
-parse_port = _core_topo.parse_port
+
+@dataclass(frozen=True, slots=True)
+class VaultTopologyContract:
+    """Consumer-supplied core topology primitives."""
+
+    pps_row_cls: Callable[..., Any]
+    core_build_topology: Callable[[str, str, list[Any]], Any]
+    to_cyclonedx_blueprint: Callable[[Any], dict[str, list[dict[str, Any]]]]
+    zones: dict[str, tuple[str, str, int, str]]
 
 
 def build_topology(
-    system_id: str, display: str, topology: list[PpsFlow]
+    contract: VaultTopologyContract,
+    system_id: str,
+    display: str,
+    topology: list[Any],
 ) -> dict[str, list[dict[str, Any]]]:
     """Return ``zones``, ``assets``, ``dataStores`` and ``flows`` for a blueprint."""
     rows = [
-        _core_topo.PpsRow(
+        contract.pps_row_cls(
             source=row.source,
             destination=row.destination,
             direction=row.direction,
@@ -66,19 +52,9 @@ def build_topology(
         )
         for row in topology
     ]
-    return _core_cdx.to_cyclonedx_blueprint(
-        _core_topo.build_topology(system_id, display, rows)
+    return contract.to_cyclonedx_blueprint(
+        contract.core_build_topology(system_id, display, rows)
     )
-
-
-NODE_SIZE = {
-    "process": (160, 70),
-    "datastore": (170, 80),
-    "humanActor": (100, 100),
-    "systemActor": (130, 80),
-}
-PAD, GAP, HEAD = 30, 24, 40
-COLUMN_ORDER = (ZONE_USERS, ZONE_EXTERNAL, ZONE_APP, ZONE_PLATFORM)
 
 
 def _node_type(item: dict[str, Any], is_store: bool) -> str:
@@ -89,13 +65,14 @@ def _node_type(item: dict[str, Any], is_store: bool) -> str:
     )
 
 
-def build_canvas(display: str, topo: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
-    """React Flow canvas: a system scope holding one trust-zone node per zone, components inside.
-
-    Zones are laid out left to right (users, external, application, platform); components wrap
-    in a grid inside their zone. Nodes carry ``bom_ref`` so the importer maps them to the rows
-    it creates, and edges carry the flow's protocol, port and encryption.
-    """
+def build_canvas(
+    display: str,
+    topo: dict[str, list[dict[str, Any]]],
+    *,
+    zones: dict[str, tuple[str, str, int, str]] | None = None,
+) -> dict[str, Any]:
+    """React Flow canvas: a system scope holding one trust-zone node per zone, components inside."""
+    zone_map = zones or {k: (k, k, 50, "internal") for k in COLUMN_ORDER}
     members: dict[str, list[tuple[dict[str, Any], bool]]] = {}
     for item in topo["assets"]:
         members.setdefault(item["zone"], []).append((item, False))
@@ -104,7 +81,7 @@ def build_canvas(display: str, topo: dict[str, list[dict[str, Any]]]) -> dict[st
 
     def zone_key(zone: dict[str, Any]) -> int:
         suffix = zone["bom-ref"].rsplit("-", 1)[-1]
-        names = [ZONES[k][0] for k in COLUMN_ORDER]
+        names = [zone_map[k][0] for k in COLUMN_ORDER if k in zone_map]
         return names.index(suffix) if suffix in names else len(names)
 
     scope_id = "scope-system"

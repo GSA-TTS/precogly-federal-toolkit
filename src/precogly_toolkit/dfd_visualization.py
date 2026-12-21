@@ -1,14 +1,10 @@
-#!/usr/bin/env python3
-"""Add a deterministic Precogly DFD visualization to a CycloneDX threat model.
+"""Deterministic Precogly DFD visualization engine for CycloneDX threat models.
 
 Precogly can import a DFD canvas when a blueprint contains a visualization of
-``type: precogly-dfd``. Source-driven CDX files generally contain only the
-logical graph (zones, assets, flows) and no editor coordinates. This tool turns
-that graph into Precogly's React Flow ``canvas_data`` shape before upload.
-
-The visualization intentionally carries source bom-refs, names, and flow
-metadata rather than database IDs. Precogly's existing ``_import_dfd`` adapter
-remaps nodes and edges to the rows created during the same import.
+``type: precogly-dfd`` (or ``application/vnd.precogly.dfd+json`` attachment).
+Source-driven CDX files generally contain only the logical graph (zones, assets,
+flows) and no editor coordinates. This module turns that graph into Precogly's
+React Flow ``canvas_data`` shape before upload.
 """
 
 from __future__ import annotations
@@ -17,24 +13,9 @@ import argparse
 import copy
 import json
 import math
-import sys
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import vault_core
-
-if not vault_core.available("canvas_forms"):
-    raise ImportError(
-        "vendor/oscal-vault-core is missing or predates canvas_forms; "
-        "run: git submodule update --init vendor/oscal-vault-core"
-    )
-
-_canvas_forms = vault_core.load("canvas_forms")
-MEDIA_TYPE = _canvas_forms.MEDIA_TYPE
-canvas_visualization = _canvas_forms.canvas_visualization
-normalize_legacy_visualizations = _canvas_forms.normalize_legacy_visualizations
-to_legacy_visualizations = _canvas_forms.to_legacy_visualizations
+from typing import Any, Callable
 
 NODE_TYPE_BY_ASSET_TYPE = {
     "actor": "humanActor",
@@ -59,6 +40,15 @@ CHILD_GAP = 30
 ZONE_GAP = 60
 LABEL_OFFSET = 30
 ACTOR_X = -200
+DEFAULT_MEDIA_TYPE = "application/vnd.precogly.dfd+json"
+
+
+@dataclass(frozen=True, slots=True)
+class DfdVisualizationContract:
+    """Consumer-supplied attachment builder for Precogly DFD visualizations."""
+
+    canvas_visualization: Callable[..., dict[str, Any]]
+    media_type: str = DEFAULT_MEDIA_TYPE
 
 
 def _ref(item: dict[str, Any]) -> str:
@@ -193,7 +183,6 @@ def build_canvas(blueprint: dict[str, Any]) -> dict[str, Any]:
                 node["parentId"] = scope_id
             nodes.append(node)
 
-    # Size each trust zone around its member components.
     zone_order = list(zone_node_by_ref)
     zone_sizes: list[tuple[int, int]] = []
     for zone_ref in zone_order:
@@ -206,7 +195,6 @@ def build_canvas(blueprint: dict[str, Any]) -> dict[str, Any]:
         node["measured"] = {"width": width, "height": height}
         zone_sizes.append((width, height))
 
-    # Place trust zones inside the system scope in a stable three-column grid.
     cursor_x = CONTAINER_PADDING
     cursor_y = CONTAINER_PADDING + LABEL_OFFSET
     row_height = 0
@@ -228,8 +216,6 @@ def build_canvas(blueprint: dict[str, Any]) -> dict[str, Any]:
     nodes[0]["style"] = {"width": scope_width, "height": scope_height}
     nodes[0]["measured"] = {"width": scope_width, "height": scope_height}
 
-    # Actors are external to the modeled system scope, matching Precogly's own
-    # deterministic post-layout convention.
     actor_y = 20
     for actor in actors:
         actor["position"] = {"x": ACTOR_X, "y": actor_y}
@@ -267,13 +253,15 @@ def build_canvas(blueprint: dict[str, Any]) -> dict[str, Any]:
     return {"nodes": nodes, "edges": edges, "notation_style": "owasp-sdt"}
 
 
-def add_visualization(document: dict[str, Any]) -> tuple[dict[str, Any], int]:
+def add_visualization(
+    contract: DfdVisualizationContract, document: dict[str, Any]
+) -> tuple[dict[str, Any], int]:
     result = copy.deepcopy(document)
     added = 0
     for blueprint in result.get("blueprints", []) or []:
         if not isinstance(blueprint, dict):
             continue
-        visualization = canvas_visualization(
+        visualization = contract.canvas_visualization(
             build_canvas(blueprint),
             name=f"{blueprint.get('name') or 'System'} Data Flow Diagram",
             ref=_ref(blueprint) or str(added + 1),
@@ -284,7 +272,7 @@ def add_visualization(document: dict[str, Any]) -> tuple[dict[str, Any], int]:
             if not (
                 isinstance(item, dict)
                 and (item.get("attachment") or {}).get("mediaType")
-                == "application/vnd.precogly.dfd+json"
+                == contract.media_type
             )
         ]
         current.append(visualization)
@@ -293,19 +281,17 @@ def add_visualization(document: dict[str, Any]) -> tuple[dict[str, Any], int]:
     return result, added
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    contract: DfdVisualizationContract, argv: list[str] | None = None
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
     source = json.loads(args.source.read_text(encoding="utf-8"))
-    result, added = add_visualization(source)
+    result, added = add_visualization(contract, source)
     output = args.out or args.source
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {output} with {added} Precogly DFD visualization(s).")
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

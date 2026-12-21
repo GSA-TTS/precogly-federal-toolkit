@@ -1,8 +1,6 @@
-"""Configuration overrides for ADR-006 vault-to-Precogly conversion.
+"""Default heuristics for ADR-SSPP-006 vault-to-Precogly conversion."""
 
-Kept in-repo so ISSO reviewers can tune the technical/procedural heuristic
-without editing code (see issue #22 open question).
-"""
+from __future__ import annotations
 
 TECHNICAL_STATEMENT_KEYWORDS = (
     "encrypt",
@@ -91,11 +89,7 @@ STATUS_RISK = {
 
 
 def classify_control_type(origination: str, prose: str) -> str:
-    """Return preventive/detective/corrective for CycloneDX category field.
-
-    Uses a keyword heuristic on the prose; falls back to procedural default.
-    See issue #22 for the accuracy question.
-    """
+    """Return preventive/detective/corrective for CycloneDX category field."""
     text = (prose or "").lower()
     if origination in {"inherited", "shared", "customer-provided"}:
         return "preventive"
