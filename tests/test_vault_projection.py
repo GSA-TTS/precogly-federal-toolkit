@@ -21,12 +21,15 @@ class _Status:
 
 
 class _Origin:
+    def resolve_all(self, value: Any) -> list[str]:
+        return list(value or ["shared"])
+
     def lookup(self, value: Any) -> tuple[str, str, list[str]]:
         return ("shared", "", list(value or []))
 
 
 def _split(text: str) -> tuple[dict, str]:
-    match = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S)
+    match = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.DOTALL)
     if not match:
         return {}, text
     return yaml.safe_load(match.group(1)) or {}, match.group(2)
@@ -187,3 +190,39 @@ def test_main_requires_systems_and_vault(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as nothing:
         vp.main(contract, ["--vault-root", str(tmp_path)])
     assert nothing.value.code == 2
+
+
+def test_convert_system_emits_multi_origination_and_organizations(tmp_path: Path) -> None:
+    def _multi_record(path: str, **_kw: Any) -> Any:
+        rec = _record()
+        rec.origination = ["inherited", "system-specific"]
+        return rec
+
+    party = SimpleNamespace(
+        name="Synthetic Governance Office",
+        acronym="SGO",
+        role="Authorizing Official",
+        contact_type="Security",
+        org_type="agency",
+    )
+    contract = _contract(
+        tmp_path,
+        parse_control=_multi_record,
+        parse_org_parties=lambda _dir: [party],
+    )
+    vault = _vault(tmp_path)
+    out = tmp_path / "out"
+    stats = vp.convert_system(
+        contract, str(vault), "synthetic-system", str(out), _Status(), _Origin()
+    )
+    assert stats["organizations"] == 1
+    cdx = json.loads((out / "synthetic-system.cdx.json").read_text(encoding="utf-8"))
+    meta_props = {p["name"]: p["value"] for p in cdx["metadata"]["properties"]}
+    assert meta_props["vault:organization"] == "Synthetic Governance Office"
+    assert (
+        meta_props["vault:organization-role:synthetic-governance-office"] == "Authorizing Official"
+    )
+    ctrl_props = {p["name"]: p["value"] for p in cdx["controls"][0]["properties"]}
+    assert ctrl_props["vault:origination-all"] == "inherited,system-specific"
+    pack_meta = yaml.safe_load((out / "pack" / "pack.yaml").read_text(encoding="utf-8"))
+    assert pack_meta["pack"]["organizations"][0]["name"] == "Synthetic Governance Office"
