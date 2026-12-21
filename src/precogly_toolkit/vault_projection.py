@@ -53,6 +53,7 @@ class VaultProjectionContract:
     canvas_visualization: Callable[..., Any]
     timestamp: Callable[..., str]
     serial: Callable[[str, Any], str]
+    parse_org_parties: Callable[[str], list[Any]] | None = None
 
 
 CANONICAL_MERGE_KEYS = frozenset(
@@ -253,12 +254,18 @@ def iter_control_records(
         target_origin, origin_remark, raw_origins = orig_map.lookup(record.origination)
         record.normalized_status = record.normalized_status or target_status
         record.normalized_origination = record.normalized_origination or target_origin
+        resolved_origins = (
+            orig_map.resolve_all(record.origination)
+            if hasattr(orig_map, "resolve_all")
+            else [record.normalized_origination]
+        )
         yield (
             record,
             {
                 "status_remark": status_remark,
                 "origination_remark": origin_remark,
                 "raw_origination": raw_origins,
+                "normalized_originations": resolved_origins,
             },
         )
 
@@ -701,7 +708,13 @@ def _build_dfd_canvas(
     _build_pps_topology_nodes(topology, component_id, provider_slugs, dfd_nodes, dfd_edges)
 
 
-def _build_evidence_properties(contract: VaultProjectionContract, record, provider, evidence_rows):
+def _build_evidence_properties(
+    contract: VaultProjectionContract,
+    record,
+    provider,
+    evidence_rows,
+    meta: dict | None = None,
+):
     """Build control properties list and first evidence URL."""
     cid = record.control_id
     status = record.normalized_status or "not-implemented"
@@ -719,6 +732,14 @@ def _build_evidence_properties(contract: VaultProjectionContract, record, provid
             "value": contract.crm_origination_map.get(origination, "tenant"),
         },
     ]
+    resolved_origins = list((meta or {}).get("normalized_originations") or [])
+    if len(resolved_origins) > 1:
+        props.append(
+            {
+                "name": "vault:origination-all",
+                "value": ",".join(resolved_origins),
+            }
+        )
     if provider:
         props.append({"name": "vault:providing-system", "value": provider.provider})
         props.append({"name": "vault:inheritance-mode", "value": provider.mode})
@@ -794,6 +815,13 @@ def _build_threat_properties(
             {
                 "name": "vault:origination-raw",
                 "value": ",".join(meta["raw_origination"]),
+            }
+        )
+    if len(meta.get("normalized_originations") or []) > 1:
+        properties.append(
+            {
+                "name": "vault:origination-all",
+                "value": ",".join(meta["normalized_originations"]),
             }
         )
     if provider:
@@ -942,7 +970,7 @@ def _emit_one_control_record(
     if evidence_block:
         control_desc.append("Evidence:\n" + evidence_block)
     control_properties, first_evidence_url = _build_evidence_properties(
-        contract, record, provider, evidence_rows
+        contract, record, provider, evidence_rows, meta
     )
     control_entry: dict = {
         "bom-ref": c_ref,
@@ -969,6 +997,7 @@ def emit_cdx(
     *,
     internal: bool = False,
     topology: list[PpsFlow] | None = None,
+    organizations: list[Any] | None = None,
 ) -> dict:
     """Emit a CycloneDX threats JSON file for a vault system."""
     component_id = slugify(system_slug)
@@ -1028,6 +1057,19 @@ def emit_cdx(
             scenarios.extend(scenario_entries)
         controls.append(control_entry)
     ts = contract.timestamp(millis=True)
+    meta_props = [
+        {"name": "vault:system-slug", "value": system_slug},
+        {"name": "vault:source", "value": "oscal-vault"},
+        {"name": "adr", "value": "ADR-SSPP-006"},
+    ]
+    for party in organizations or []:
+        name = getattr(party, "name", "") or ""
+        if not name:
+            continue
+        meta_props.append({"name": "vault:organization", "value": name})
+        role = getattr(party, "role", "") or ""
+        if role:
+            meta_props.append({"name": f"vault:organization-role:{slugify(name)}", "value": role})
     cdx = {
         "specFormat": "CycloneDX",
         "specVersion": "2.0",
@@ -1035,11 +1077,7 @@ def emit_cdx(
         "version": 1,
         "metadata": {
             "timestamp": ts,
-            "properties": [
-                {"name": "vault:system-slug", "value": system_slug},
-                {"name": "vault:source", "value": "oscal-vault"},
-                {"name": "adr", "value": "ADR-SSPP-006"},
-            ],
+            "properties": meta_props,
         },
         "blueprints": [blueprint],
         "threats": {"threats": threats, "scenarios": scenarios},
@@ -1105,7 +1143,23 @@ def convert_system(
             if name.endswith(".md"):
                 inheritance.extend(contract.parse_inheritance(os.path.join(inheritance_dir, name)))
     topology = contract.load_topology(vault_root, system_slug)
+    system_dir = os.path.join(vault_root, "examples", "vault", system_slug)
+    organizations = (
+        contract.parse_org_parties(system_dir) if contract.parse_org_parties is not None else []
+    )
     pack = build_pack(contract, system_slug, records, inheritance, vault_root)
+    if organizations:
+        pack["pack"]["pack"]["organizations"] = [
+            {
+                "name": p.name,
+                "acronym": getattr(p, "acronym", "") or None,
+                "role": getattr(p, "role", "") or None,
+                "contact_type": getattr(p, "contact_type", "Security"),
+                "org_type": getattr(p, "org_type", "") or None,
+            }
+            for p in organizations
+            if getattr(p, "name", "")
+        ]
     write_pack(system_slug, pack, out_dir)
     cdx_stats = emit_cdx(
         contract,
@@ -1115,6 +1169,7 @@ def convert_system(
         os.path.join(out_dir, f"{slugify(system_slug)}.cdx.json"),
         internal=internal,
         topology=topology,
+        organizations=organizations,
     )
     stats = {
         "controls_parsed": len(records),
@@ -1122,6 +1177,7 @@ def convert_system(
         "countermeasures": cdx_stats["controls"],
         "inheritance_entries": len(inheritance),
         "pps_flows": len(topology),
+        "organizations": len(organizations),
     }
     with open(os.path.join(out_dir, "import-summary.yaml"), "w", encoding="utf-8") as f:
         yaml.safe_dump({"system": system_slug, "stats": stats}, f, sort_keys=False)

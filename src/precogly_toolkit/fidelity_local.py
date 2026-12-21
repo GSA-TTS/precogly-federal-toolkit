@@ -40,6 +40,7 @@ class FidelityLocalContract:
     primary_cdx: Path | None = None
     primary_slug: str = ""
     default_out: Path | None = None
+    corpus_baseline_prose_pct: float = 66.9
 
 
 def _props(control: dict[str, Any]) -> dict[str, str]:
@@ -177,30 +178,36 @@ def build_report(
         }
 
     checked = violations if violations is not None else check_thresholds(rows, contract.thresholds)
+    total_controls = sum(r["controls"] for r in rows)
+    prose_pct = (
+        100 * sum(r["controls"] * (r["prose_pct"] or 0) // 100 for r in rows) // total_controls
+        if any(r["controls"] for r in rows)
+        else None
+    )
     return {
         "generated_date": contract.timestamp(),
         "import_coverage": {
             "total_systems": len(rows),
-            "total_controls": sum(r["controls"] for r in rows),
+            "total_controls": total_controls,
             "ctrl_id_pct": (
                 100
                 * sum(r["controls"] * (r["nist_pct"] or 0) // 100 for r in rows)
-                // sum(r["controls"] for r in rows)
+                // total_controls
                 if any(r["controls"] for r in rows)
                 else None
             ),
             "evidence_link_pct": (
                 100
                 * sum(r["controls"] * (r["evidence_link_pct"] or 0) // 100 for r in rows)
-                // sum(r["controls"] for r in rows)
+                // total_controls
                 if any(r["controls"] for r in rows)
                 else None
             ),
-            "prose_pct": (
-                100
-                * sum(r["controls"] * (r["prose_pct"] or 0) // 100 for r in rows)
-                // sum(r["controls"] for r in rows)
-                if any(r["controls"] for r in rows)
+            "prose_pct": prose_pct,
+            "corpus_baseline_prose_pct": contract.corpus_baseline_prose_pct,
+            "prose_delta_vs_corpus_pct": (
+                round(prose_pct - contract.corpus_baseline_prose_pct, 1)
+                if prose_pct is not None
                 else None
             ),
         },

@@ -104,4 +104,6 @@ def test_analyze_and_thresholds_and_main(
     assert report["generated_date"] == "2026-01-01"
     assert report["import_coverage"]["total_systems"] == 2
     assert report["import_coverage"]["total_controls"] == 2
+    assert report["import_coverage"]["corpus_baseline_prose_pct"] == 66.9
+    assert report["import_coverage"]["prose_delta_vs_corpus_pct"] == -16.9
     assert report["violations"] == ["sys-fail: prose_pct 0% < 80%"]
