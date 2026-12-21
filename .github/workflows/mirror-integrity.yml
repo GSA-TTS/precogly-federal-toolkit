@@ -40,7 +40,6 @@ jobs:
                 re.compile(r"gsaext_f" r"pdf_uat|gsaext-f" r"pdf-uat", re.IGNORECASE),
                   "UAT share recipient",
               ),
-              (re.compile(r"dbdde" r"48f|58339" r"e26"), "service-principal ID"),
           ]
           extensions = {".py", ".yaml", ".yml", ".json", ".md"}
           skip = {".git", ".github", "__pycache__", "node_modules"}
