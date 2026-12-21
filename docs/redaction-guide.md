@@ -110,7 +110,7 @@ tokens so the prose still reads clearly:
 | ------------------------------------------ | ----------------------- | ---------------------------------------- |
 | deployer / GraphQL service-principal UUIDs | `<DEPLOYER_SP_ID>`      | `evidence.yaml`, `recommendations.md`    |
 | Delta Share name `example-system_uat_share`          | `<UAT_SHARE_NAME>`      | `evidence.yaml`                          |
-| Delta Share recipient `gsaext_example-system_uat`    | `<UAT_SHARE_RECIPIENT>` | `evidence.yaml`, `recommendations.md`    |
+| UAT Delta Share recipient name             | `<UAT_SHARE_RECIPIENT>` | `evidence.yaml`, `recommendations.md`    |
 | data platform SQL Warehouse identifier        | `<SQL_WAREHOUSE_ID>`    | `analyses/58-example-system-software-inventory.md` |
 
 ### Vault-projected systems (`build/systems/**`)

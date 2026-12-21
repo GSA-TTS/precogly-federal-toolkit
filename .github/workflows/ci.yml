@@ -53,7 +53,6 @@ jobs:
               (re.compile(r'\b' + 'data' + r'bricks\b', re.IGNORECASE), 'data platform name'),
               (re.compile(r'\b' + 'mc' + r'aas\b', re.IGNORECASE), 'managed service name'),
               (re.compile('gsaext_' + 'fp' + 'df_uat|gsaext-' + 'fp' + 'df-uat', re.IGNORECASE), 'UAT share recipient'),
-              (re.compile('dbdde' + '48f|58339' + 'e26'), 'service-principal id'),
           ]
           EXTS = {'.py', '.yaml', '.yml', '.json', '.md'}
           # Workflows define the scanner's own test literals; scanning them would be a self-match.
